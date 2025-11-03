@@ -42,6 +42,15 @@ pipeline {
                 archiveArtifacts(artifacts: 'backend/target/sausage-store-0.0.1-SNAPSHOT.jar')
                 archiveArtifacts(artifacts: 'frontend/dist/frontend/*')
             }
+            post {
+                success { 
+                    sh '''
+                        curl -X POST -H 'Content-type: application/json' \
+                        --data '{"chat_id": "-1003053836546", "text": "Александр Носков собрал приложение." }' \
+                        https://api.telegram.org/bot5933756043:AAG6cdxMAdOtN3-NQ9sfS4CdpGuS8ilASwA/sendMessage
+                    '''
+                }
+            }
         }
     }
 }
