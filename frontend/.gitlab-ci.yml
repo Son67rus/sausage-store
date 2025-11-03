@@ -1,0 +1,43 @@
+# frontend/.gitlab-ci.yml
+
+build-frontend-code-job:
+  stage: build
+  image: node:16
+  rules:
+    - changes:
+        - "frontend/**/*"
+    - when: never
+  before_script:
+    - node -v
+    - npm -v
+  script:
+    - cd frontend
+    - npm install
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist/frontend
+    expire_in: 1 week
+
+telegram-notification-frontend:
+  stage: notify
+  image: curlimages/curl:8.9.0
+  needs: ["build-frontend-code-job"]  
+  rules:
+    - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
+      changes:
+        - "frontend/**/*"
+    - when: never
+  script:
+    - |
+      
+      ARTIFACT_URL="${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/download?job=build-frontend-code-job"
+
+      AUTHOR="Александр Носков"
+
+      TEXT="${AUTHOR} собрал frontend. Артефакт(ы): ${ARTIFACT_URL}"
+
+
+      curl -sS -X POST -H 'Content-type: application/json' \
+        --data "{\"chat_id\":\"${TELEGRAM_CHAT_ID}\",\"text\":\"${TEXT}\"}" \
+        "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"
