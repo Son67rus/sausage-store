@@ -17,8 +17,6 @@ build-backend-code-job:
 
 telegram-notification-backend:
   stage: notify
-  image: curlimages/curl:8.9.0
-
   rules:
     - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
     - changes:
