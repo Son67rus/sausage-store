@@ -2,7 +2,6 @@
 
 build-backend-code-job:
   stage: build
-  image: maven:3.8.6-openjdk-16
   rules:
     - changes:
         - "backend/**/*"    
