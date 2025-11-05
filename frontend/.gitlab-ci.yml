@@ -18,9 +18,29 @@ build-frontend-code-job:
       - frontend/dist/frontend
     expire_in: 1 week
 
+sonar-scan-frontend:
+  stage: test
+  needs: ["build-frontend-code-job"]
+  rules:
+    - changes:
+        - "frontend/**/*"
+    - when: never
+  before_script:
+    - npm install -g sonar-scanner
+  script:
+    - cd frontend
+    - |
+      echo "Запуск анализа SonarQube..."
+      sonar-scanner \
+        -Dsonar.projectKey=b4cvx \
+        -Dsonar.sources=. \
+        -Dsonar.host.url=${frontend_sonar_url} \
+        -Dsonar.login=${frontend_sonar}
+
+
 telegram-notification-frontend:
   stage: notify
-  needs: ["build-frontend-code-job"]  
+  needs: ["sonar-scan-frontend"]  
   rules:
     - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
     - changes:
@@ -34,7 +54,6 @@ telegram-notification-frontend:
       AUTHOR="Александр Носков"
 
       TEXT="${AUTHOR} собрал frontend. Артефакт(ы): ${ARTIFACT_URL}"
-
 
       curl -sS -X POST -H 'Content-type: application/json' \
         --data "{\"chat_id\":\"${TELEGRAM_CHAT_ID}\",\"text\":\"${TEXT}\"}" \
