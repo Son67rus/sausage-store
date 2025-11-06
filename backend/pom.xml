@@ -88,13 +88,21 @@
         </dependency>
     </dependencies>
 
-                <distributionManagement>
-            <repository>
-                <id>sausage-store</id>
-                <name>sausage-store</name>
-                <url>${env.NEXUS_REPO_URL}/repository/${env.NEXUS_REPO_BACKEND_NAME}</url>
-            </repository>
-            </distributionManagement>
+            <properties>
+  <version.application>0.0.1</version.application>
+</properties>
+
+<build>
+  <finalName>sausage-store-${version.application}</finalName>
+  <!-- ... -->
+</build>
+
+<distributionManagement>
+  <repository>
+    <id>sausage-store</id>
+    <url>${env.NEXUS_REPO_URL}/repository/${env.NEXUS_REPO_BACKEND_NAME}</url>
+  </repository>
+</distributionManagement>
     
     <build>
         <plugins>
