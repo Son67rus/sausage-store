@@ -38,13 +38,11 @@ sonar-scan-backend:
         - "backend/**/*"
   script:
     - cd backend
-    - test -d target/classes || { echo "classes не найдены"; exit 1; }
     - |
       mvn -B sonar:sonar \
         -Dsonar.projectKey=qrg7t \
         -Dsonar.host.url="${backend_sonar_url}" \
-        -Dsonar.login="${backend_sonar}" \
-        -Dsonar.java.binaries=target/classes
+        -Dsonar.login="${backend_sonar}"
 
 telegram-notification-backend:
   stage: notify
