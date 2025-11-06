@@ -45,11 +45,12 @@ sonar-scan-backend:
 
 telegram-notification-backend:
   stage: notify
-  needs: ["build-backend-code-job"]
+  needs: ["sonar-scan-backend"]
   rules:
     - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
-      changes:
+    - changes:
         - "backend/**/*"
+    - when: never
   script:
     - |
       
