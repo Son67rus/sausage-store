@@ -40,29 +40,9 @@ sonar-scan-frontend:
         -Dsonar.host.url=${frontend_sonar_url} \
         -Dsonar.login=${frontend_sonar}
 
-upload-frontend-release:
-  stage: release
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      changes:
-        - frontend/**/*
-    - when: never
-  needs:
-    - sonar-scan-frontend
-  before_script:
-    - 'command -v curl || (echo "curl missing"; exit 1)'
-  script:
-    - cd frontend
-    - tar czvf "../sausage-store-${VERSION}.tar.gz" -C dist .
-    - |
-      curl -f -L -v \
-        -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
-        --upload-file "../sausage-store-${VERSION}.tar.gz" \
-        "${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz"
-
 telegram-notification-frontend:
   stage: notify
-  needs: ["upload-frontend-release"]  
+  needs: ["sonar-scan-frontend"]  
   rules:
     - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
     - changes:

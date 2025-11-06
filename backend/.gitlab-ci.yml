@@ -17,8 +17,8 @@ build-backend-code-job:
   artifacts:
     paths:
       - backend/target/sausage-store-${VERSION}.jar
-      - ${CI_PROJECT_DIR}/.m2/     
-      - backend/target/classes/        
+      - ${CI_PROJECT_DIR}/.m2/  
+      - backend/target/classes/      
     expire_in: 1 week
 
 sonar-scan-backend:
@@ -46,26 +46,9 @@ sonar-scan-backend:
         -Dsonar.login="${backend_sonar}" \
         -Dsonar.java.binaries=target/classes
 
-upload-backend-release:
-  stage: release
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      changes:
-        - backend/**/*
-    - when: never
-  needs:
-    - sonar-scan-backend
-  script:
-    - cd backend
-    - mvn deploy -DskipTests
-        -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository"
-        -s settings.xml
-        -Dversion.application="${VERSION}"
-
-
 telegram-notification-backend:
   stage: notify
-  needs: ["upload-backend-release"]
+  needs: ["sonar-scan-backend"]
   rules:
     - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
     - changes:
