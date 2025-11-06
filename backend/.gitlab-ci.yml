@@ -14,6 +14,7 @@ build-backend-code-job:
   artifacts:
     paths:
       - backend/target/sausage-store-${VERSION}.jar
+      - backend/target/classes/        
     expire_in: 1 week
 
 sonar-scan-backend:
