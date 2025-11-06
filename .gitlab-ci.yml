@@ -17,7 +17,6 @@ cache:
 include:
   - local: 'backend/.gitlab-ci.yml'
   - local: 'frontend/.gitlab-ci.yml'
-  # - template: Security/SAST.gitlab-ci.yml
 
 upload-backend-release:
   image: maven:3.8-openjdk-17
@@ -55,7 +54,6 @@ upload-frontend-release:
     - ART_PATH="${CI_PROJECT_DIR}/sausage-store-${VERSION}.tar.gz"
     - tar czvf "${ART_PATH}" -C frontend/dist/frontend .
     - UPLOAD_URL="${NEXUS_REPO_URL%/}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz"
-    - echo "curl -f -L -v -H 'Content-Type: application/gzip' --upload-file '${ART_PATH}' '${UPLOAD_URL}'"
     - |
       curl -f -L -v \
         -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
