@@ -44,9 +44,26 @@ sonar-scan-backend:
         -Dsonar.host.url="${backend_sonar_url}" \
         -Dsonar.login="${backend_sonar}"
 
+upload-backend-release:
+  stage: release
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - backend/**/*
+    - when: never
+  needs:
+    - sonar-scan-backend
+  script:
+    - cd backend
+    - mvn deploy -DskipTests
+        -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository"
+        -s settings.xml
+        -Dversion.application="${VERSION}"
+
+
 telegram-notification-backend:
   stage: notify
-  needs: ["sonar-scan-backend"]
+  needs: ["upload-backend-release"]
   rules:
     - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
     - changes:
