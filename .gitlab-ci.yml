@@ -50,13 +50,10 @@ upload-frontend-release:
   before_script:
     - 'command -v curl || (echo "curl missing"; exit 1)'
   script:
-    - test -d frontend/dist/frontend || { echo "No dist artifacts at frontend/dist/frontend"; ls -R frontend || true; exit 1; }
-    - ART_PATH="${CI_PROJECT_DIR}/sausage-store-${VERSION}.tar.gz"
-    - tar czvf "${ART_PATH}" -C frontend/dist/frontend .
+    - cd frontend/dist
+    - tar czvf sausage-store-${VERSION}.tar.gz frontend
     - UPLOAD_URL="${NEXUS_REPO_URL%/}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz"
     - |
-      curl -f -L -v \
-        -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
-        -H "Content-Type: application/gzip" \
-        --upload-file "${ART_PATH}" \
-        "${UPLOAD_URL}"
+      curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
+      --upload-file sausage-store-${VERSION}.tar.gz \
+      ${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz
