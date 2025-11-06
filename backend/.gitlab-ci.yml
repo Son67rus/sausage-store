@@ -11,8 +11,9 @@ build-backend-code-job:
         - "backend/**/*"
   script:
     - cd backend
-    - mvn package -DskipTests
-        -Dmaven.repo.local=${MAVEN_REPO_PATH}
+    - |
+      mvn deploy -DskipTests \
+        -Dmaven.repo.local=${MAVEN_REPO_PATH} \
         -Dversion.application=${VERSION}
   artifacts:
     paths:
