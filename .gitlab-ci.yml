@@ -19,4 +19,41 @@ include:
   - local: 'frontend/.gitlab-ci.yml'
   - template: Security/SAST.gitlab-ci.yml
 
+upload-backend-release:
+  image: maven:3.8-openjdk-17
+  stage: release
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - backend/**/*
+    - when: never
+  needs:
+    - build-backend-code-job
+  script:
+    - cd backend
+     - |
+      mvn -B deploy -DskipTests \
+        -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository" \
+        -s settings.xml \
+        -Dversion.application="${VERSION}"
 
+
+upload-frontend-release:
+  stage: release
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - frontend/**/*
+    - when: never
+  needs:
+    - build-frontend-code-job
+  before_script:
+    - 'command -v curl || (echo "curl missing"; exit 1)'
+  script:
+    - cd frontend
+    - tar czvf "../sausage-store-${VERSION}.tar.gz" -C dist .
+    - |
+      curl -f -L -v \
+        -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
+        --upload-file "../sausage-store-${VERSION}.tar.gz" \
+        "${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz"
