@@ -52,9 +52,23 @@ telegram-notification-backend:
         - "backend/**/*"
   script:
     - |
+      
       ARTIFACT_URL="${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/browse/backend/target?job=build-backend-code-job"
+
+      
+      ZIP_URL="${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/download?job=build-backend-code-job"
+      HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -L "$ZIP_URL")
+
+      if [ "$HTTP_CODE" != "200" ]; then
+        echo "Артефакты не найдены для build-backend-code-job (HTTP $HTTP_CODE). Уведомление пропущено."
+        exit 0
+      fi
+
       AUTHOR="Александр Носков"
-      TEXT="${AUTHOR} собрал backend версии ${VERSION}. Артефакт: ${ARTIFACT_URL}"
+
+      TEXT="${AUTHOR} собрал backend. Jar-артефакт(ы): ${ARTIFACT_URL}"
+
+
       curl -sS -X POST -H 'Content-type: application/json' \
         --data "{\"chat_id\":\"${TELEGRAM_CHAT_ID}\",\"text\":\"${TEXT}\"}" \
-        "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"
+        "https://api.telegram.org/bot  ${TELEGRAM_BOT_TOKEN}/sendMessage"
