@@ -2,74 +2,54 @@
 
 build-backend-code-job:
   stage: build
+  image: maven:3.8-openjdk-17
   rules:
     - changes:
-        - "backend/**/*"    
-    - when: never
+        - "backend/**/*"
   script:
     - cd backend
-    - mvn package
+    - mvn package -DskipTests
+        -Dmaven.repo.local=${MAVEN_REPO_PATH}
+        -Dversion.application=${VERSION}
   artifacts:
     paths:
-      - backend/target/*.jar  
-      - backend/target/classes/ 
+      - backend/target/sausage-store-${VERSION}.jar
     expire_in: 1 week
 
 sonar-scan-backend:
   stage: test
   image: maven:3.8-openjdk-16
-  needs:
-    - job: build-backend-code-job
-      artifacts: true
-  variables:
-      SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Defines the location of the analysis task cache
-      GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
-  cache:
-      key: "${CI_JOB_NAME}"
-      paths:
-        - .sonar/cache
+  needs: ["build-backend-code-job"]
   rules:
     - changes:
         - "backend/**/*"
-    - when: never
+  variables:
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+    GIT_DEPTH: "0"
+  cache:
+    key: "sonar-backend"
+    paths:
+      - .sonar/cache
   script:
     - cd backend
-    - test -d target/classes || { echo "classes не подтянулись"; exit 1; }
-    - |
-      mvn -B sonar:sonar \
+    - mvn -B sonar:sonar \
         -Dsonar.projectKey=qrg7t \
         -Dsonar.host.url="${backend_sonar_url}" \
         -Dsonar.login="${backend_sonar}" \
         -Dsonar.java.binaries=target/classes
 
-
 telegram-notification-backend:
   stage: notify
-  needs: ["sonar-scan-backend"]
+  needs: ["build-backend-code-job"]
   rules:
     - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
-    - changes:
+      changes:
         - "backend/**/*"
-    - when: never
   script:
     - |
-      
       ARTIFACT_URL="${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/browse/backend/target?job=build-backend-code-job"
-
-      
-      ZIP_URL="${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/download?job=build-backend-code-job"
-      HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -L "$ZIP_URL")
-
-      if [ "$HTTP_CODE" != "200" ]; then
-        echo "Артефакты не найдены для build-backend-code-job (HTTP $HTTP_CODE). Уведомление пропущено."
-        exit 0
-      fi
-
       AUTHOR="Александр Носков"
-
-      TEXT="${AUTHOR} собрал backend. Jar-артефакт(ы): ${ARTIFACT_URL}"
-
-
+      TEXT="${AUTHOR} собрал backend версии ${VERSION}. Артефакт: ${ARTIFACT_URL}"
       curl -sS -X POST -H 'Content-type: application/json' \
         --data "{\"chat_id\":\"${TELEGRAM_CHAT_ID}\",\"text\":\"${TEXT}\"}" \
         "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"
