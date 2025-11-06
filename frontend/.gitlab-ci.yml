@@ -9,20 +9,14 @@ build-frontend-code-job:
   before_script:
     - node -v
     - npm -v
-
   script:
-  - cd frontend
-  - npm ci --prefer-offline --no-audit --no-fund --no-update-notifier --progress=false
-  - npm run build
+    - cd frontend
+    - npm install
+    - npm run build
   artifacts:
     paths:
       - frontend/dist/frontend
     expire_in: 1 week
-  cache:
-    key: "${CI_COMMIT_REF_SLUG}"
-    paths:
-      - frontend/node_modules/
-    policy: pull-push
 
 sonar-scan-frontend:
   stage: test
