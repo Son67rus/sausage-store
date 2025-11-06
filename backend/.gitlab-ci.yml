@@ -17,7 +17,8 @@ build-backend-code-job:
   artifacts:
     paths:
       - backend/target/sausage-store-${VERSION}.jar
-      - ${CI_PROJECT_DIR}/.m2/       
+      - ${CI_PROJECT_DIR}/.m2/     
+      - backend/target/classes/        
     expire_in: 1 week
 
 sonar-scan-backend:
@@ -42,7 +43,8 @@ sonar-scan-backend:
       mvn -B sonar:sonar \
         -Dsonar.projectKey=qrg7t \
         -Dsonar.host.url="${backend_sonar_url}" \
-        -Dsonar.login="${backend_sonar}"
+        -Dsonar.login="${backend_sonar}" \
+        -Dsonar.java.binaries=target/classes
 
 upload-backend-release:
   stage: release
