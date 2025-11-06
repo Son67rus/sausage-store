@@ -8,7 +8,6 @@ stages:
   - release
   - notify
 
-# Глобальный кэш для ускорения
 cache:
   key: "$CI_COMMIT_REF_SLUG"
   paths:
@@ -22,36 +21,34 @@ include:
 
 # === RELEASE: Загрузка в Nexus ===
 
+stages:
+  - release
+
 upload-backend-release:
   stage: release
-  image: maven:3.8-openjdk-17
-  rules:
-    - if: '$CI_COMMIT_TAG =~ /^v?\d+\.\d+\.\d+$/'
-      changes:
-        - "backend/**/*"
+  only:
+    changes:
+      - backend/**/*
   needs:
-    - job: build-backend-code-job
-      artifacts: true
+    - build-backend-code-job
   script:
     - cd backend
-    - mvn deploy -DskipTests
-        -Dmaven.repo.local=${MAVEN_REPO_PATH}
-        -s ../settings.xml
-        -Dversion.application=${VERSION}
+    - >
+   mvn deploy -DskipTests
+   -Dmaven.repo.local=${CI_PROJECT_DIR}/.m2/repository
+   -s settings.xml -Dversion.application=${VERSION} 
 
 upload-frontend-release:
   stage: release
-  rules:
-    - if: '$CI_COMMIT_TAG =~ /^v?\d+\.\d+\.\d+$/'
-      changes:
-        - "frontend/**/*"
+  only:
+    changes:
+    - frontend/**/*
   needs:
-    - job: build-frontend-code-job
-      artifacts: true
+    - build-frontend-code-job
   script:
     - cd frontend/dist
-    - tar czvf sausage-store-frontend-${VERSION}.tar.gz frontend
-    - |
-      curl -f -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
-        --upload-file sausage-store-frontend-${VERSION}.tar.gz \
-        "${NEXUS_REPO_URL}/repository/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-frontend-${VERSION}.tar.gz"
+    - tar czvf sausage-store-${VERSION}.tar.gz frontend
+    - >
+   curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}"
+   --upload-file sausage-store-${VERSION}.tar.gz
+   ${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz 
