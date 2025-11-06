@@ -9,7 +9,7 @@ stages:
   - notify
 
 cache:
-  key: "$CI_COMMIT_REF_SLUG"
+  key: shared-maven-npm-cache
   paths:
     - ${MAVEN_REPO_PATH}
     - .npm/
@@ -19,36 +19,38 @@ include:
   - local: 'frontend/.gitlab-ci.yml'
   - template: Security/SAST.gitlab-ci.yml
 
-# === RELEASE: Загрузка в Nexus ===
-
-stages:
-  - release
-
 upload-backend-release:
   stage: release
-  only:
-    changes:
-      - backend/**/*
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - backend/**/*
+    - when: never
   needs:
     - build-backend-code-job
   script:
     - cd backend
-    - >
-   mvn deploy -DskipTests
-   -Dmaven.repo.local=${CI_PROJECT_DIR}/.m2/repository
-   -s settings.xml -Dversion.application=${VERSION} 
+    - mvn deploy -DskipTests
+        -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository"
+        -s settings.xml
+        -Dversion.application="${VERSION}"
 
 upload-frontend-release:
   stage: release
-  only:
-    changes:
-    - frontend/**/*
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - frontend/**/*
+    - when: never
   needs:
     - build-frontend-code-job
+  before_script:
+    - 'command -v curl || (echo "curl missing"; exit 1)'
   script:
-    - cd frontend/dist
-    - tar czvf sausage-store-${VERSION}.tar.gz frontend
-    - >
-   curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}"
-   --upload-file sausage-store-${VERSION}.tar.gz
-   ${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz 
+    - cd frontend
+    - tar czvf "../sausage-store-${VERSION}.tar.gz" -C dist .
+    - |
+      curl -f -L -v \
+        -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
+        --upload-file "../sausage-store-${VERSION}.tar.gz" \
+        "${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz"
