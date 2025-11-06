@@ -54,7 +54,8 @@ upload-frontend-release:
     - tar czvf sausage-store-${VERSION}.tar.gz frontend
     - ls 
     - |
-      curl -f -L -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
-      --upload-file sausage-store-${VERSION}.tar.gz \
-      -H "Content-Type: application/gzip" \
-      ${NEXUS_REPO_URL_FRONT}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz
+      curl -f -L -v \
+  -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
+  -H "Content-Type: application/octet-stream" \
+  --upload-file "sausage-store-${VERSION}.tar.gz" \
+  "${NEXUS_REPO_URL_FRONT}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz"
