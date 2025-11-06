@@ -89,8 +89,9 @@
     </dependencies>
 
             <properties>
-  <version.application>0.0.1</version.application>
-</properties>
+    <java.version>17</java.version>
+    <version.application>0.0.1</version.application> 
+  </properties>
 
 <build>
   <finalName>sausage-store-${version.application}</finalName>
