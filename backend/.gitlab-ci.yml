@@ -11,14 +11,13 @@ build-backend-code-job:
         - "backend/**/*"
   script:
     - cd backend
-    - |
-      mvn deploy -DskipTests \
-        -Dmaven.repo.local=${MAVEN_REPO_PATH} \
-        -Dversion.application=${VERSION}
+    - >
+      mvn package -Dmaven.repo.local=${CI_PROJECT_DIR}/.m2/repository
+      -Dversion.application=${VERSION}
   artifacts:
     paths:
       - backend/target/sausage-store-${VERSION}.jar
-      - backend/target/classes/        
+      - ${CI_PROJECT_DIR}/.m2/       
     expire_in: 1 week
 
 sonar-scan-backend:
