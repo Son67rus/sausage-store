@@ -31,6 +31,7 @@ upload-backend-release:
     - build-backend-code-job
   script:
     - cd backend
+    - mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
     - |
       mvn -B deploy -DskipTests \
       -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository" \
