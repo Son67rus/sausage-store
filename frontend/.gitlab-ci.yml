@@ -9,14 +9,20 @@ build-frontend-code-job:
   before_script:
     - node -v
     - npm -v
+    - rm -rf node_modules package-lock.json
   script:
     - cd frontend
-    - npm install
+    - npm ci --prefer-offline --no-audit --progress=false
     - npm run build
   artifacts:
     paths:
       - frontend/dist/frontend
     expire_in: 1 week
+  cache:
+    key: "${CI_COMMIT_REF_SLUG}"
+    paths:
+      - frontend/node_modules/
+    policy: pull-push
 
 sonar-scan-frontend:
   stage: test
