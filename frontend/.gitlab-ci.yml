@@ -16,6 +16,9 @@ build-frontend-code-job:
     - cd frontend
     - npm install
     - npm run build
+  before_script:
+   - mkdir -p .npm
+   - export npm_config_cache="$CI_PROJECT_DIR/.npm"
   artifacts:
     paths:
       - frontend/dist/frontend
