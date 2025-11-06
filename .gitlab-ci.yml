@@ -18,24 +18,24 @@ include:
 #  - local: 'backend/.gitlab-ci.yml'
   - local: 'frontend/.gitlab-ci.yml'
 
-upload-backend-release:
-  image: maven:3.8-openjdk-17
-  stage: release
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      changes:
-        - backend/**/*
-    - when: never
-  needs:
-    - build-backend-code-job
-  script:
-    - cd backend
-    - mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
-    - |
-      mvn -B deploy -DskipTests \
-      -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository" \
-      -s settings.xml \
-      -Dversion.application="${VERSION}"
+# upload-backend-release:
+#   image: maven:3.8-openjdk-17
+#   stage: release
+#   rules:
+#     - if: '$CI_COMMIT_BRANCH == "main"'
+#       changes:
+#         - backend/**/*
+#     - when: never
+#   needs:
+#     - build-backend-code-job
+#   script:
+#     - cd backend
+#     - mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
+#     - |
+#       mvn -B deploy -DskipTests \
+#       -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository" \
+#       -s settings.xml \
+#       -Dversion.application="${VERSION}"
 
 
 upload-frontend-release:
