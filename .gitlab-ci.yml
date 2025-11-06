@@ -18,7 +18,7 @@ include:
   - local: 'backend/.gitlab-ci.yml'
   - local: 'frontend/.gitlab-ci.yml'
 
- upload-backend-release:
+upload-backend-release:
    image: maven:3.8-openjdk-17
    stage: release
    rules:
