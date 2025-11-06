@@ -15,7 +15,7 @@ cache:
     - .npm/
 
 include:
-  - local: 'backend/.gitlab-ci.yml'
+#  - local: 'backend/.gitlab-ci.yml'
   - local: 'frontend/.gitlab-ci.yml'
 
 upload-backend-release:
@@ -52,7 +52,7 @@ upload-frontend-release:
   script:
     - cd frontend/dist
     - tar czvf sausage-store-${VERSION}.tar.gz frontend
-    - UPLOAD_URL="${NEXUS_REPO_URL%/}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz"
+    - ls 
     - |
       curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
       --upload-file sausage-store-${VERSION}.tar.gz \
