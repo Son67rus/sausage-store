@@ -1,9 +1,51 @@
 stages:
   - build
   - test
+  - release      # ← добавлена новая стадия
   - notify
 
+# Подключаем существующие job'ы
 include:
   - local: 'backend/.gitlab-ci.yml'
   - local: 'frontend/.gitlab-ci.yml'
-  - template: Security/SAST.gitlab-ci.yml 
+  - template: Security/SAST.gitlab-ci.yml
+
+# === НОВЫЕ JOB'Ы ДЛЯ ЗАГРУЗКИ В NEXUS ===
+
+upload-backend-release:
+  stage: release
+  image: maven:3.8-openjdk-17
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v?\d+\.\d+\.\d+$/'
+      changes:
+        - "backend/**/*"
+  needs:
+    - job: build-backend-code-job
+      artifacts: true
+  script:
+    - cd backend
+    - mvn deploy -DskipTests
+        -Dmaven.repo.local=${CI_PROJECT_DIR}/.m2/repository
+        -s ../settings.xml
+  variables:
+    # Версия берётся из тега (например, v1.0.0 → 1.0.0)
+    VERSION: ${CI_COMMIT_TAG#v}
+
+upload-frontend-release:
+  stage: release
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v?\d+\.\d+\.\d+$/'
+      changes:
+        - "frontend/**/*"
+  needs:
+    - job: build-frontend-code-job
+      artifacts: true
+  script:
+    - cd frontend/dist
+    - tar czvf sausage-store-frontend-${VERSION}.tar.gz frontend
+    - |
+      curl -f -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
+        --upload-file sausage-store-frontend-${VERSION}.tar.gz \
+        "${NEXUS_REPO_URL}/repository/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-frontend-${VERSION}.tar.gz"
+  variables:
+    VERSION: ${CI_COMMIT_TAG#v}
