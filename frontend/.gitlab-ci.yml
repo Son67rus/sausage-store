@@ -1,65 +1,33 @@
  # frontend/.gitlab-ci.yml
+cache:
+  paths:
+    - frontend/dist/frontend
+
 variables:
-  VERSION: "1.0.${CI_PIPELINE_ID}"
-  MAVEN_REPO_PATH: "${CI_PROJECT_DIR}/.m2/repository"
+  VERSION: 1.0.${CI_PIPELINE_ID}
 
-build-frontend-code-job:
-  stage: build
-  rules:
-    - changes:
-        - "frontend/**/*"
-    - when: never
-  before_script:
-    - node -v
-    - npm -v
-  script:
-    - cd frontend
-    - npm install
-    - npm run build
-  before_script:
-   - mkdir -p .npm
-   - export npm_config_cache="$CI_PROJECT_DIR/.npm"
-  artifacts:
-    paths:
-      - frontend/dist/frontend
-    expire_in: 1 week
+stages:
+   - build
+   - release
 
-sonar-scan-frontend:
-  stage: test
-  needs: ["build-frontend-code-job"]
-  rules:
-    - changes:
-        - "frontend/**/*"
-    - when: never
-  before_script:
-    - npm install -g sonar-scanner
-  script:
-    - cd frontend
-    - |
-      echo "Запуск анализа SonarQube..."
-      sonar-scanner \
-        -Dsonar.projectKey=b4cvx \
-        -Dsonar.sources=. \
-        -Dsonar.host.url=${frontend_sonar_url} \
-        -Dsonar.login=${frontend_sonar}
+build:
+   stage: build
+   script:
+     - cd frontend
+     - npm install
+     - npm run build
+   only:
+     changes:
+     - frontend/**/*
 
-telegram-notification-frontend:
-  stage: notify
-  needs: ["sonar-scan-frontend"]  
-  rules:
-    - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
-    - changes:
-        - "frontend/**/*"
-    - when: never
-  script:
-    - |
-      
-      ARTIFACT_URL="${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/download?job=build-frontend-code-job"
-
-      AUTHOR="Александр Носков"
-
-      TEXT="${AUTHOR} собрал frontend. Артефакт(ы): ${ARTIFACT_URL}"
-
-      curl -sS -X POST -H 'Content-type: application/json' \
-        --data "{\"chat_id\":\"${TELEGRAM_CHAT_ID}\",\"text\":\"${TEXT}\"}" \
-        "https://api.telegram.org/bot  ${TELEGRAM_BOT_TOKEN}/sendMessage"
+release:
+   stage: release
+   script:
+     - tar czvf sausage-store-${VERSION}.tar.gz frontend
+     - >
+        curl -v -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}"
+         --upload-file sausage-store-${VERSION}.tar.gz
+         ${NEXUS_REPO_URL}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz
+   only:
+     changes:
+     - frontend/**/* 
