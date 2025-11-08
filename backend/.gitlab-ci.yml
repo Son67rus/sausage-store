@@ -26,14 +26,13 @@ build:
            - backend/**/*
 
 release:
-   stage: release
    image: maven:3.8-openjdk-17
+   stage: release
    script:
-      - cd backend
-      - >
-         mvn deploy -DskipTests -s settings.xml
-         -Dversion.application=${VERSION}
-         -Dmaven.repo.local=${MAVEN_REPO_PATH}
-   rules:
-      - changes:
-           - backend/**/* 
+     - cd backend
+     - mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
+     - |
+       mvn -B deploy -DskipTests \
+       -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository" \
+       -s settings.xml \
+       -Dversion.application="${VERSION}"
