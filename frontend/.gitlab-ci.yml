@@ -24,7 +24,7 @@ release:
    stage: release
    script:
      - tar czvf sausage-store-${VERSION}.tar.gz frontend
-     - >
+     - |
         curl -f -L -v \
         -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
         -H "Content-Type: application/octet-stream" \
