@@ -14,7 +14,7 @@ stages:
 
 build:
    stage: build
-   image: maven:3.9.9-eclipse-temurin-17
+   image: maven:3.8.6-openjdk-17
    script:
       - cd backend
       - >
@@ -27,6 +27,7 @@ build:
 
 release:
    stage: release
+   image: maven:3.8.6-openjdk-17
    script:
       - cd backend
       - >
