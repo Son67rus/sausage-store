@@ -11,9 +11,9 @@ frontend:
     include:
       - 'frontend/.gitlab-ci.yml'
     forward:
-      pipeline_variables: true   
+      pipeline_variables: true
   rules:
-    - if: '$CI_COMMIT_BRANCH'    
+    - if: '$CI_COMMIT_BRANCH'
       changes:
         - frontend/**/*
     - when: never
@@ -24,13 +24,12 @@ backend:
     include:
       - 'backend/.gitlab-ci.yml'
     forward:
-      pipeline_variables: true   
+      pipeline_variables: true
   rules:
     - if: '$CI_COMMIT_BRANCH'
       changes:
         - backend/**/*
     - when: never
-
 
 notify-success:
   stage: notify
