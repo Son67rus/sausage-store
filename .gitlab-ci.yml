@@ -36,8 +36,8 @@ notify-success:
   stage: notify
   image: alpine:latest
   script:
-    - echo "🚀 Все модульные пайплайны завершены успешно."
-    - echo "🔖 Версия: ${VERSION}"
+    - echo " Все модульные пайплайны завершены успешно."
+    - echo "Версия: ${VERSION}"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   needs:
