@@ -1,78 +1,37 @@
 # backend/.gitlab-ci.yml
+cache:
+  paths:
+    - ${CI_PROJECT_DIR}/.m2/repository
+
 variables:
-  VERSION: "1.0.${CI_PIPELINE_ID}"
-  MAVEN_REPO_PATH: "${CI_PROJECT_DIR}/.m2/repository"
+   VERSION: 1.0.${CI_PIPELINE_ID}
+   MAVEN_REPO_PATH: ${CI_PROJECT_DIR}/.m2/repository
+   JAVA_OPTS: -XX:MaxRAMPercentage=90 # для того, чтобы Maven не съел всю свободную оперативку
 
-build-backend-code-job:
-  stage: build
-  image: maven:3.8-openjdk-17
-  rules:
-    - changes:
-        - "backend/**/*"
-  script:
-    - cd backend
-    - >
-      mvn package -Dmaven.repo.local=${CI_PROJECT_DIR}/.m2/repository
-      -Dversion.application=${VERSION}
-  artifacts:
-    paths:
-      - backend/target/sausage-store-${VERSION}.jar
-      - ${CI_PROJECT_DIR}/.m2/  
-      - backend/target/classes/      
-    expire_in: 1 week
+stages:
+   - build
+   - release
 
-sonar-scan-backend:
-  stage: test
-  image: maven:3.8-openjdk-16
-  needs:
-    - job: build-backend-code-job
-      artifacts: true
-  variables:
-    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
-    GIT_DEPTH: "0"
-  cache:
-    key: "${CI_JOB_NAME}"
-    paths:
-      - .sonar/cache
-  rules:
-    - changes:
-        - "backend/**/*"
-  script:
-    - cd backend
-    - |
-      mvn -B sonar:sonar \
-        -Dsonar.projectKey=qrg7t \
-        -Dsonar.host.url="${backend_sonar_url}" \
-        -Dsonar.login="${backend_sonar}" \
-        -Dsonar.java.binaries=target/classes
+build:
+   stage: build
+   script:
+      - cd backend
+      - >
+         mvn package
+         -Dversion.application=${VERSION}
+         -Dmaven.repo.local=${MAVEN_REPO_PATH}
+   rules: # rules и only в данных случаях взаимозаменяемы
+      - changes:
+           - backend/**/*
 
-telegram-notification-backend:
-  stage: notify
-  needs: ["sonar-scan-backend"]
-  rules:
-    - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
-    - changes:
-        - "backend/**/*"
-    - when: never
-  script:
-    - |
-      
-      ARTIFACT_URL="${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/browse/backend/target?job=build-backend-code-job"
-
-      
-      ZIP_URL="${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/download?job=build-backend-code-job"
-      HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -L "$ZIP_URL")
-
-      if [ "$HTTP_CODE" != "200" ]; then
-        echo "Артефакты не найдены для build-backend-code-job (HTTP $HTTP_CODE). Уведомление пропущено."
-        exit 0
-      fi
-
-      AUTHOR="Александр Носков"
-
-      TEXT="${AUTHOR} собрал backend. Jar-артефакт(ы): ${ARTIFACT_URL}"
-
-
-      curl -sS -X POST -H 'Content-type: application/json' \
-        --data "{\"chat_id\":\"${TELEGRAM_CHAT_ID}\",\"text\":\"${TEXT}\"}" \
-        "https://api.telegram.org/bot  ${TELEGRAM_BOT_TOKEN}/sendMessage"
+release:
+   stage: release
+   script:
+      - cd backend
+      - >
+         mvn deploy -DskipTests -s settings.xml
+         -Dversion.application=${VERSION}
+         -Dmaven.repo.local=${MAVEN_REPO_PATH}
+   rules:
+      - changes:
+           - backend/**/* 
