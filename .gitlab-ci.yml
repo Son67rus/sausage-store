@@ -1,22 +1,46 @@
 stages:
   - module-pipelines
+  - notify
+
+variables:
+  VERSION: "1.0.${CI_PIPELINE_ID}"
 
 frontend:
   stage: module-pipelines
   trigger:
     include:
-      - "/frontend/.gitlab-ci.yml"
-    strategy: depend # depend нужен, если какой-нибудь дочерний пайплайн свалился, мы знали, что общий пайплайн тоже идёт с ошибкой
-  only:
-    changes: # как только происходит изменение в папке frontend, запускается дочерний пайплайн, который лежит в этой папке
-      - frontend/**/*
+      - 'frontend/.gitlab-ci.yml'
+    forward:
+      pipeline_variables: true   
+  rules:
+    - if: '$CI_COMMIT_BRANCH'    
+      changes:
+        - frontend/**/*
+    - when: never
 
 backend:
   stage: module-pipelines
   trigger:
     include:
-      - "/backend/.gitlab-ci.yml"
-    strategy: depend
-  only:
-    changes:  # как только происходит изменение в папке backend, запускается дочерний пайплайн, который лежит в этой папке
-      - backend/**/* 
+      - 'backend/.gitlab-ci.yml'
+    forward:
+      pipeline_variables: true   
+  rules:
+    - if: '$CI_COMMIT_BRANCH'
+      changes:
+        - backend/**/*
+    - when: never
+
+
+notify-success:
+  stage: notify
+  image: alpine:latest
+  script:
+    - echo "🚀 Все модульные пайплайны завершены успешно."
+    - echo "🔖 Версия: ${VERSION}"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - frontend
+    - backend
+  when: on_success
