@@ -52,6 +52,11 @@ release:
 
 deploy:
   stage: deploy
+  script:
+    - echo "Deploy to staging server"
+  environment:
+    name: frontend
+    url: http://std-046-37.praktikum-services.tech/
   before_script:
     - 'command -v ssh-agent >/dev/null || ( apt-get update -y && apt-get install openssh-client -y )'
     - eval $(ssh-agent -s)
