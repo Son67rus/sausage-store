@@ -1,49 +1,64 @@
 # backend/.gitlab-ci.yml
+cache:
+  paths:
+    - ${CI_PROJECT_DIR}/.m2/repository
+    
 variables:
   VERSION: "1.0.${CI_PIPELINE_ID}"
-  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository -Dhttps.protocols=TLSv1.2"
+  MAVEN_REPO_PATH: "${CI_PROJECT_DIR}/.m2/repository"
+  JAVA_OPTS: -XX:MaxRAMPercentage=90 
 
 stages:
   - build
-  - publish
+  - release
+  - deploy
 
 build:
   stage: build
   image: maven:3.8-openjdk-17
   script:
     - cd backend
-    - mvn ${MAVEN_OPTS} versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
-    - mvn ${MAVEN_OPTS} clean package -DskipTests
+    - >
+        mvn package
+        -Dversion.application=${VERSION}
+        -Dmaven.repo.local=${MAVEN_REPO_PATH}
+  rules: 
+    - changes:
+          - backend/**/*
   artifacts:
     paths:
       - backend/target/sausage-store-${VERSION}.jar
-    expire_in: 1 hour
+      - ${CI_PROJECT_DIR}/.m2/  
+      - backend/target/classes/      
+    expire_in: 1 week
+  
 
-publish:
-  stage: publish
-  image: maven:3.8-openjdk-17
+release:
+   image: maven:3.8-openjdk-17
+   stage: release
+   script:
+     - cd backend
+     - mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
+     - |
+       mvn -B deploy -DskipTests \
+       -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository" \
+       -s settings.xml \
+       -Dversion.application="${VERSION}"
+
+deploy:
+  stage: deploy
+  before_script:
+    - 'command -v ssh-agent >/dev/null || ( apt-get update -y && apt-get install openssh-client -y )'
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY2" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh
+    - chmod 600 ~/.ssh
   script:
-    - cd backend
+    - scp -o StrictHostKeyChecking=no ./backend/sausage-store-backend.service ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/sausage-store-backend.service
     - |
-      cat > settings.xml <<EOF
-      <settings>
-        <servers>
-          <server>
-            <id>nexus</id>
-            <username>${NEXUS_REPO_USER}</username>
-            <password>${NEXUS_REPO_PASS}</password>
-          </server>
-        </servers>
-      </settings>
-      EOF
-    - mvn ${MAVEN_OPTS} deploy:deploy-file \
-        -DgroupId=com.yandex.practicum.devops \
-        -DartifactId=sausage-store \
-        -Dversion=${VERSION} \
-        -Dpackaging=jar \
-        -Dfile=target/sausage-store-${VERSION}.jar \
-        -Durl=${NEXUS_REPO_URL}/${NEXUS_REPO_BACKEND_NAME} \
-        -DrepositoryId=nexus
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-  needs: [build]
+      ssh -o StrictHostKeyChecking=no ${DEV_USER}@${DEV_HOST} \
+      "export "CURRENT_VERSION=${VERSION}"; export "VERSION=${VERSION}"; \
+      export "DEV_HOST=${DEV_HOST}";export "NEXUS_REPO_URL=${NEXUS_REPO_URL}"; \
+      export "NEXUS_REPO_USER=${NEXUS_REPO_USER}"; export "NEXUS_REPO_PASS=${NEXUS_REPO_PASS}"; \
+      export "NEXUS_REPO_BACKEND_NAME=${NEXUS_REPO_BACKEND_NAME}"; \
+      setsid /bin/bash -s " < ./backend/deploy.sh 

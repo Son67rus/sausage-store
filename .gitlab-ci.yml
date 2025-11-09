@@ -1,107 +1,23 @@
 # .gitlab-ci.yml
 stages:
   - module-pipelines
-  - deploy-backend
-  - deploy-frontend
-  - notify
-
-variables:
-  VERSION: "1.0.${CI_PIPELINE_ID}"
 
 frontend:
   stage: module-pipelines
   trigger:
     include:
       - local: 'frontend/.gitlab-ci.yml'
-    forward:
-      pipeline_variables: true
-  rules:
-    - if: '$CI_COMMIT_BRANCH'
-      changes:
-        - frontend/**/*
-    - when: never
+    strategy: depend 
+  only:
+    changes:
+      - frontend/**/*
 
 backend:
   stage: module-pipelines
   trigger:
     include:
       - local: 'backend/.gitlab-ci.yml'
-    forward:
-      pipeline_variables: true
-  rules:
-    - if: '$CI_COMMIT_BRANCH'
-      changes:
-        - backend/**/*
-    - when: never
-
-deploy-backend:
-  stage: deploy-backend
-  image: alpine:latest
-  needs: [backend]
-  environment:
-    name: production/backend
-    url: http://${DEV_HOST}:8080
-  before_script:
-    - apk add --no-cache openssh-client
-    - eval $(ssh-agent -s)
-    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
-    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
-  script:
-    - scp ./backend/sausage-store-backend.service "${DEV_USER}@${DEV_HOST}:~/.config/systemd/user/"
-    - scp ./backend/deploy-backend.sh "${DEV_USER}@${DEV_HOST}:~/"
-    - |
-      ssh "${DEV_USER}@${DEV_HOST}" "
-        export VERSION='${VERSION}'
-        export NEXUS_REPO_USER='${NEXUS_REPO_USER}'
-        export NEXUS_REPO_PASS='${NEXUS_REPO_PASS}'
-        export NEXUS_REPO_URL='${NEXUS_REPO_URL}'
-        export NEXUS_REPO_BACKEND_NAME='${NEXUS_REPO_BACKEND_NAME}'
-        cd ~
-        chmod +x deploy-backend.sh
-        ./deploy-backend.sh
-      "
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-
-deploy-frontend:
-  stage: deploy-frontend
-  image: alpine:latest
-  needs: [frontend]
-  environment:
-    name: production/frontend
-    url: http://${DEV_HOST}:80
-  before_script:
-    - apk add --no-cache openssh-client
-    - eval $(ssh-agent -s)
-    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
-    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
-  script:
-    - scp ./frontend/sausage-store-frontend.service "${DEV_USER}@${DEV_HOST}:~/.config/systemd/user/"
-    - scp ./frontend/deploy-frontend.sh "${DEV_USER}@${DEV_HOST}:~/"
-    - |
-      ssh "${DEV_USER}@${DEV_HOST}" "
-        export VERSION='${VERSION}'
-        export NEXUS_REPO_USER='${NEXUS_REPO_USER}'
-        export NEXUS_REPO_PASS='${NEXUS_REPO_PASS}'
-        export NEXUS_REPO_URL='${NEXUS_REPO_URL}'
-        export NEXUS_REPO_FRONTEND_NAME='${NEXUS_REPO_FRONTEND_NAME}'
-        cd ~
-        chmod +x deploy-frontend.sh
-        ./deploy-frontend.sh
-      "
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-
-# notify-success:
-#  stage: notify
-# image: alpine:latest
-#  needs: [deploy-backend, deploy-frontend]
-#  script:
-#    - echo "✅ Деплой backend и frontend версии ${VERSION} завершён"
-#    - echo "🔗 Backend: http://${DEV_HOST}:8080"
-#    - echo "🔗 Frontend: http://${DEV_HOST}"
-#  rules:
-#    - if: '$CI_COMMIT_BRANCH == "main"'
-#  when: on_success
+    strategy: depend
+  only:
+    changes:
+      - backend/**/*
