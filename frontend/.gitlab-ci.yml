@@ -1,65 +1,71 @@
- # frontend/.gitlab-ci.yml
+# frontend/.gitlab-ci.yml
+cache:
+  paths:
+    - frontend/dist/frontend
+
 variables:
   VERSION: "1.0.${CI_PIPELINE_ID}"
-  MAVEN_REPO_PATH: "${CI_PROJECT_DIR}/.m2/repository"
 
-build-frontend-code-job:
+stages:
+  - build
+  - release
+  - deploy
+
+
+build:
   stage: build
-  rules:
-    - changes:
-        - "frontend/**/*"
-    - when: never
   before_script:
     - node -v
     - npm -v
+    - mkdir -p .npm
+    - export npm_config_cache="$CI_PROJECT_DIR/.npm"
   script:
     - cd frontend
     - npm install
     - npm run build
-  before_script:
-   - mkdir -p .npm
-   - export npm_config_cache="$CI_PROJECT_DIR/.npm"
+  rules:
+    - changes:
+      - "frontend/**/*"
   artifacts:
     paths:
       - frontend/dist/frontend
     expire_in: 1 week
 
-sonar-scan-frontend:
-  stage: test
-  needs: ["build-frontend-code-job"]
-  rules:
-    - changes:
-        - "frontend/**/*"
-    - when: never
+release:
+  stage: release
   before_script:
-    - npm install -g sonar-scanner
+    - 'command -v curl || (echo "curl missing"; exit 1)'
   script:
-    - cd frontend
+    - cd frontend/dist
+    - tar czvf sausage-store-${VERSION}.tar.gz frontend
+    - ls 
     - |
-      echo "Запуск анализа SonarQube..."
-      sonar-scanner \
-        -Dsonar.projectKey=b4cvx \
-        -Dsonar.sources=. \
-        -Dsonar.host.url=${frontend_sonar_url} \
-        -Dsonar.login=${frontend_sonar}
-
-telegram-notification-frontend:
-  stage: notify
-  needs: ["sonar-scan-frontend"]  
+      curl -f -L -v \
+      -u "${NEXUS_REPO_USER}:${NEXUS_REPO_PASS}" \
+      -H "Content-Type: application/octet-stream" \
+      --upload-file "sausage-store-${VERSION}.tar.gz" \
+      "${NEXUS_REPO_URL_FRONT}/${NEXUS_REPO_FRONTEND_NAME}/${VERSION}/sausage-store-${VERSION}.tar.gz"
   rules:
-    - if: '$CI_COMMIT_MESSAGE =~ /send notification/i'
     - changes:
-        - "frontend/**/*"
-    - when: never
+      - "frontend/**/*"
+
+
+deploy:
+  stage: deploy
+  environment:
+    name: frontend
+    url: http://std-046-37.praktikum-services.tech/
+  before_script:
+    - 'command -v ssh-agent >/dev/null || ( apt-get update -y && apt-get install openssh-client -y )'
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh
+    - chmod 600 ~/.ssh
   script:
     - |
-      
-      ARTIFACT_URL="${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/download?job=build-frontend-code-job"
-
-      AUTHOR="Александр Носков"
-
-      TEXT="${AUTHOR} собрал frontend. Артефакт(ы): ${ARTIFACT_URL}"
-
-      curl -sS -X POST -H 'Content-type: application/json' \
-        --data "{\"chat_id\":\"${TELEGRAM_CHAT_ID}\",\"text\":\"${TEXT}\"}" \
-        "https://api.telegram.org/bot  ${TELEGRAM_BOT_TOKEN}/sendMessage"
+      ssh -o StrictHostKeyChecking=no ${DEV_USER}@${DEV_HOST} \
+      "export "CURRENT_VERSION=${VERSION}"; export "VERSION=${VERSION}"; \
+      export "DEV_HOST=${DEV_HOST}";export "NEXUS_REPO_URL=${NEXUS_REPO_URL}"; \
+      export "NEXUS_REPO_USER=${NEXUS_REPO_USER}"; export "NEXUS_REPO_PASS=${NEXUS_REPO_PASS}"; \
+      export "NEXUS_REPO_FRONTEND_NAME=${NEXUS_REPO_FRONTEND_NAME}"; \
+      setsid /bin/bash -s " < ./frontend/deploy.sh 
