@@ -1,7 +1,7 @@
 # backend/.gitlab-ci.yml
 variables:
-  MAVEN_CLI_OPTS: "-Dhttps.protocols=TLSv1.2 -Dmaven.repo.local=.m2/repository"
-  MAVEN_SETTINGS_PATH: "settings.xml"
+  VERSION: "1.0.${CI_PIPELINE_ID}"
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository -Dhttps.protocols=TLSv1.2"
 
 stages:
   - build
@@ -11,16 +11,19 @@ build:
   stage: build
   image: maven:3.8-openjdk-17
   script:
-    - mvn ${MAVEN_CLI_OPTS} clean package -DskipTests
+    - cd backend
+    - mvn ${MAVEN_OPTS} versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
+    - mvn ${MAVEN_OPTS} clean package -DskipTests
   artifacts:
     paths:
-      - target/sausage-store-*.jar
+      - backend/target/sausage-store-${VERSION}.jar
     expire_in: 1 hour
 
 publish:
   stage: publish
   image: maven:3.8-openjdk-17
   script:
+    - cd backend
     - |
       cat > settings.xml <<EOF
       <settings>
@@ -33,7 +36,7 @@ publish:
         </servers>
       </settings>
       EOF
-    - mvn ${MAVEN_CLI_OPTS} deploy:deploy-file \
+    - mvn ${MAVEN_OPTS} deploy:deploy-file \
         -DgroupId=com.yandex.practicum.devops \
         -DartifactId=sausage-store \
         -Dversion=${VERSION} \
@@ -43,3 +46,4 @@ publish:
         -DrepositoryId=nexus
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+  needs: [build]
