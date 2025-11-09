@@ -1,38 +1,45 @@
 # backend/.gitlab-ci.yml
-cache:
-  paths:
-    - ${CI_PROJECT_DIR}/.m2/repository
-
 variables:
-   VERSION: 1.0.${CI_PIPELINE_ID}
-   MAVEN_REPO_PATH: ${CI_PROJECT_DIR}/.m2/repository
-   JAVA_OPTS: -XX:MaxRAMPercentage=90 # для того, чтобы Maven не съел всю свободную оперативку
+  MAVEN_CLI_OPTS: "-Dhttps.protocols=TLSv1.2 -Dmaven.repo.local=.m2/repository"
+  MAVEN_SETTINGS_PATH: "settings.xml"
 
 stages:
-   - build
-   - release
+  - build
+  - publish
 
 build:
-   stage: build
-   image: maven:3.8-openjdk-17
-   script:
-      - cd backend
-      - >
-         mvn package
-         -Dversion.application=${VERSION}
-         -Dmaven.repo.local=${MAVEN_REPO_PATH}
-   rules: # rules и only в данных случаях взаимозаменяемы
-      - changes:
-           - backend/**/*
+  stage: build
+  image: maven:3.8-openjdk-17
+  script:
+    - mvn ${MAVEN_CLI_OPTS} clean package -DskipTests
+  artifacts:
+    paths:
+      - target/sausage-store-*.jar
+    expire_in: 1 hour
 
-release:
-   image: maven:3.8-openjdk-17
-   stage: release
-   script:
-     - cd backend
-     - mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
-     - |
-       mvn -B deploy -DskipTests \
-       -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository" \
-       -s settings.xml \
-       -Dversion.application="${VERSION}"
+publish:
+  stage: publish
+  image: maven:3.8-openjdk-17
+  script:
+    - |
+      cat > settings.xml <<EOF
+      <settings>
+        <servers>
+          <server>
+            <id>nexus</id>
+            <username>${NEXUS_REPO_USER}</username>
+            <password>${NEXUS_REPO_PASS}</password>
+          </server>
+        </servers>
+      </settings>
+      EOF
+    - mvn ${MAVEN_CLI_OPTS} deploy:deploy-file \
+        -DgroupId=com.yandex.practicum.devops \
+        -DartifactId=sausage-store \
+        -Dversion=${VERSION} \
+        -Dpackaging=jar \
+        -Dfile=target/sausage-store-${VERSION}.jar \
+        -Durl=${NEXUS_REPO_URL}/${NEXUS_REPO_BACKEND_NAME} \
+        -DrepositoryId=nexus
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
