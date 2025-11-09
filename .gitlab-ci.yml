@@ -1,5 +1,6 @@
 stages:
   - module-pipelines
+  - deploy
   - notify
 
 variables:
@@ -31,15 +32,85 @@ backend:
         - backend/**/*
     - when: never
 
+deploy:
+  stage: deploy
+  image: alpine:latest
+  needs:
+    - frontend
+    - backend
+  before_script:
+    # Установка необходимых утилит
+    - apk add --no-cache openssh-client curl
+    # Настройка SSH-агента
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
+    # Проверка подключения (без strict-check, но known_hosts уже задан)
+    - ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts "${DEV_USER}@${DEV_HOST}" exit
+
+  script:
+    # 1. Скачивание JAR-файла напрямую на ВМ (без локального хранения в runner)
+    - |
+      ssh "${DEV_USER}@${DEV_HOST}" "
+        echo '📥 Downloading backend artifact from Nexus...'
+        curl -f -u \"\${NEXUS_REPO_USER}:\${NEXUS_REPO_PASS}\" \
+          -o sausage-store-${VERSION}.jar \
+          '${NEXUS_REPO_URL}/${NEXUS_REPO_BACKEND_NAME}/com/yandex/practicum/devops/sausage-store/${VERSION}/sausage-store-${VERSION}.jar'
+      "
+
+    # 2. Остановка старого экземпляра (мягко)
+    - |
+      ssh "${DEV_USER}@${DEV_HOST}" "
+        echo 'Stopping previous instance (if any)...'
+        if [ -f sausage-store.pid ]; then
+          PID=\$(cat sausage-store.pid 2>/dev/null)
+          if [ -n \"\$PID\" ] && kill -0 \"\$PID\" 2>/dev/null; then
+            kill \"\$PID\"
+            echo \"Stopped PID \$PID\"
+            sleep 2
+          fi
+          rm -f sausage-store.pid
+        fi
+        pkill -f 'sausage-store-.*\.jar' 2>/dev/null || true
+        sleep 1
+      "
+
+    # 3. Запуск нового бэкенда в фоне с логированием
+    - |
+      ssh "${DEV_USER}@${DEV_HOST}" "
+        echo 'Starting backend v${VERSION}...'
+        nohup java -jar sausage-store-${VERSION}.jar > sausage-store.log 2>&1 &
+        echo \$! > sausage-store.pid
+        echo \"Started with PID \$(cat sausage-store.pid)\"
+      "
+
+    # 4. Краткая проверка — процесс жив?
+    - |
+      ssh "${DEV_USER}@${DEV_HOST}" "
+        PID=\$(cat sausage-store.pid 2>/dev/null)
+        if [ -n \"\$PID\" ] && kill -0 \"\$PID\" 2>/dev/null; then
+          echo \"Service running (PID: \$PID)\"
+        else
+          echo \"Service failed to start\" >&2
+          exit 1
+        fi
+      "
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  when: on_success
+
 notify-success:
   stage: notify
   image: alpine:latest
   script:
-    - echo "Все модульные пайплайны завершены успешно."
+    - echo "Все модульные пайплайны и деплой завершены успешно."
     - echo "Версия:${VERSION}"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   needs:
-    - frontend
-    - backend
+    - deploy  
   when: on_success
