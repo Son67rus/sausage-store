@@ -1,4 +1,4 @@
-Unit]
+[Unit]
 Description=Sausage Store Backend
 After=network.target
 
