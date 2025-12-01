@@ -33,6 +33,13 @@
     </properties>
 
     <dependencies>
+
+       <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.5.4</version>
+        </dependency>
+
         <!-- Ваши зависимости (без изменений) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
