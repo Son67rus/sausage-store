@@ -1,63 +1,74 @@
 package com.yandex.practicum.devops.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.time.LocalDateTime;
 import java.util.Objects;
 
-
-@Document
-@JsonIgnoreProperties(ignoreUnknown = true)
+@Document(collection = "reports")  // явно указываем коллекцию
 public class Report {
+
     @Id
-    public String productId;
-    public String name;
-    public String quantity;
+    private String id;                 // MongoDB-идентификатор (автогенерируемый)
+    private String content;            // текст отчёта
+    private LocalDateTime timestamp;   // дата/время генерации
 
-    public Report() {
+    // Конструктор по умолчанию — обязателен для Spring Data
+    public Report() {}
+
+    // ✅ Конструктор, который вызывается в ReportService: new Report(content)
+    public Report(String content) {
+        this.content = content;
+        this.timestamp = LocalDateTime.now();
     }
 
-    public Report(String productId, String name, String quantity) {
-        this.productId = productId;
-        this.name = name;
-        this.quantity = quantity;
+    // Getters & Setters
+    public String getId() {
+        return id;
     }
 
-    public String getProductId() {
-        return productId;
+    public void setId(String id) {
+        this.id = id;
     }
 
-    public void setProductId(String productId) {
-        this.productId = productId;
+    public String getContent() {
+        return content;
     }
 
-    public String getName() {
-        return name;
+    public void setContent(String content) {
+        this.content = content;
     }
 
-    public void setName(String name) {
-        this.name = name;
+    public LocalDateTime getTimestamp() {
+        return timestamp;
     }
 
-    public String getQuantity() {
-        return quantity;
+    public void setTimestamp(LocalDateTime timestamp) {
+        this.timestamp = timestamp;
     }
 
-    public void setQuantity(String quantity) {
-        this.quantity = quantity;
-    }
-
+    // equals & hashCode — по содержимому и времени (id игнорируем при сравнении отчётов)
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         Report report = (Report) o;
-        return Objects.equals(productId, report.productId) && Objects.equals(name, report.name) && Objects.equals(quantity, report.quantity);
+        return Objects.equals(content, report.content) &&
+               Objects.equals(timestamp, report.timestamp);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(productId, name, quantity);
+        return Objects.hash(content, timestamp);
+    }
+
+    @Override
+    public String toString() {
+        return "Report{" +
+                "id='" + id + '\'' +
+                ", content='" + content + '\'' +
+                ", timestamp=" + timestamp +
+                '}';
     }
 }
