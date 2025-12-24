@@ -1,5 +1,3 @@
-export VERSION="0.0.1"
-docker build -t sausage-backend:$VERSION --build-arg VERSION=$VERSION .
 FROM maven:3.9.3-eclipse-temurin-20-alpine as builder
 ARG VERSION=${VERSION}
 WORKDIR /usr/src/app
