@@ -1,12 +1,11 @@
-# backend/.gitlab-ci.yml
 cache:
   paths:
     - ${CI_PROJECT_DIR}/.m2/repository
-    
+
 variables:
-  VERSION: "1.0.${CI_PIPELINE_ID}"
-  MAVEN_REPO_PATH: "${CI_PROJECT_DIR}/.m2/repository"
-  JAVA_OPTS: -XX:MaxRAMPercentage=90 
+  VERSION: 1.0.${CI_PIPELINE_ID}
+  MAVEN_REPO_PATH: ${CI_PROJECT_DIR}/.m2/repository
+  JAVA_OPTS: -XX:MaxRAMPercentage=90
 
 stages:
   - build
@@ -15,53 +14,40 @@ stages:
 
 build:
   stage: build
-  image: maven:3.8-openjdk-17
+  image:
+    name: gcr.io/kaniko-project/executor:v1.9.0-debug
+    entrypoint: [""]
+  # переменные CI_REGISTRY_USER, CI_REGISTRY_PASSWORD, CI_REGISTRY генерятся Гитлабом, их задавать не надо
   script:
-    - cd backend
-    - >
-        mvn package
-        -Dversion.application=${VERSION}
-        -Dmaven.repo.local=${MAVEN_REPO_PATH}
-  rules: 
-    - changes:
-          - backend/**/*
-  artifacts:
-    paths:
-      - backend/target/sausage-store-${VERSION}.jar
-      - ${CI_PROJECT_DIR}/.m2/  
-      - backend/target/classes/      
-    expire_in: 1 week
-  
+    - echo "test"
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}/backend"
+      --dockerfile "${CI_PROJECT_DIR}/backend/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}/sausage-backend:$CI_COMMIT_SHA"
+      --build-arg VERSION=$VERSION
+      --cache=true
 
 release:
-   image: maven:3.8-openjdk-17
-   stage: release
-   script:
-     - cd backend
-     - mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
-     - |
-       mvn -B deploy -DskipTests \
-       -Dmaven.repo.local="${CI_PROJECT_DIR}/.m2/repository" \
-       -s settings.xml \
-       -Dversion.application="${VERSION}"
-
-deploy:
-  stage: deploy
-  environment:
-    name: backend
-    url: http://std-046-37.praktikum-services.tech/
+  variables:
+    GIT_STRATEGY: none
+  image:
+    name: gcr.io/go-containerregistry/crane:debug
+    entrypoint: [""]
+  stage: release
   before_script:
-    - 'command -v ssh-agent >/dev/null || ( apt-get update -y && apt-get install openssh-client -y )'
-    - eval $(ssh-agent -s)
-    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
-    - mkdir -p ~/.ssh
-    - chmod 600 ~/.ssh
+    - crane auth login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
   script:
-    - scp -o StrictHostKeyChecking=no ./backend/sausage-store-backend.service ${DEV_USER}@${DEV_HOST}:/home/${DEV_USER}/sausage-store-backend.service
-    - |
-      ssh -o StrictHostKeyChecking=no ${DEV_USER}@${DEV_HOST} \
-      "export "CURRENT_VERSION=${VERSION}"; export "VERSION=${VERSION}"; \
-      export "DEV_HOST=${DEV_HOST}";export "NEXUS_REPO_URL=${NEXUS_REPO_URL}"; \
-      export "NEXUS_REPO_USER=${NEXUS_REPO_USER}"; export "NEXUS_REPO_PASS=${NEXUS_REPO_PASS}"; \
-      export "NEXUS_REPO_BACKEND_NAME=${NEXUS_REPO_BACKEND_NAME}"; \
-      setsid /bin/bash -s " < ./backend/deploy.sh 
+    - crane tag "$CI_REGISTRY_IMAGE/sausage-backend:$CI_COMMIT_SHA" "$VERSION"
+    - crane tag "$CI_REGISTRY_IMAGE/sausage-backend:$CI_COMMIT_SHA" latest
+deploy-backend:
+  stage: deploy
+  image: alpine:3.18
+  script:
+    - apk add --no-cache openssh-client bash gettext
+      && eval $(ssh-agent -s)
+      && echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+      && mkdir -p ~/.ssh && chmod 700 ~/.ssh
+      && echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+      && envsubst '$CI_REGISTRY_IMAGE $VERSION $CI_REGISTRY_USER $CI_REGISTRY_PASSWORD $CI_REGISTRY' < ./backend/deploy.sh | ssh -o StrictHostKeyChecking=no "${DEV_USER}@${DEV_HOST}" "bash -s"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "Docker"
