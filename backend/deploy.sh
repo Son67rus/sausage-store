@@ -1,13 +1,30 @@
-#! /bin/bash
-#Если свалится одна из команд, рухнет и весь скрипт
-set -xe
-#Перезаливаем дескриптор сервиса на ВМ для деплоя
-sudo cp -rf sausage-store-backend.service /etc/systemd/system/sausage-store-backend.service
-sudo rm -f /opt/sausage-store/bin/sausage-store.jar||true
-#Переносим артефакт в нужную папку
-curl -u ${NEXUS_REPO_USER}:${NEXUS_REPO_PASS} -o sausage-store.jar ${NEXUS_REPO_URL}/repository/${NEXUS_REPO_BACKEND_NAME}/com/yandex/practicum/devops/sausage-store/${VERSION}/sausage-store-${VERSION}.jar
-sudo cp ./sausage-store.jar /opt/sausage-store/bin/sausage-store.jar
-#Обновляем конфиг systemd с помощью рестарта
-sudo systemctl daemon-reload
-#Перезапускаем сервис сосисочной
-sudo systemctl restart sausage-store-backend
+#!/bin/bash
+set -e
+
+IMAGE="${CI_REGISTRY_IMAGE}/sausage-backend:${VERSION}"
+CONTAINER_NAME="sausage-backend"
+
+echo "🔍 Deploying backend from image: $IMAGE"
+
+# Логин в registry
+echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+# Сеть
+docker network inspect sausage_network >/dev/null 2>&1 || docker network create sausage_network
+
+# Очистка
+docker stop "$CONTAINER_NAME" 2>/dev/null || true
+docker rm "$CONTAINER_NAME" 2>/dev/null || true
+
+# Запуск
+docker run -d \
+  --name "$CONTAINER_NAME" \
+  --network sausage_network \
+  -p 8080:8080 \
+  -e SPRING_DATASOURCE_URL="$SPRING_DATASOURCE_URL" \
+  -e SPRING_DATASOURCE_USERNAME="$SPRING_DATASOURCE_USERNAME" \
+  -e SPRING_DATASOURCE_PASSWORD="$SPRING_DATASOURCE_PASSWORD" \
+  -e SPRING_DATA_MONGODB_URI="$SPRING_DATA_MONGODB_URI" \
+  "$IMAGE"
+
+echo "✅ Backend deployed"
