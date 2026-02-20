@@ -7,9 +7,9 @@ from flask import Flask
 
 app = Flask(__name__)
 
-DB = os.environ.get('DB') if os.environ.get('DB') else "mongodb://localhost:27017/test"
-client = pymongo.MongoClient(DB)
-parsedUri = pymongo.uri_parser.parse_uri(DB)
+MONGODB_URI = os.environ.get('SPRING_DATA_MONGODB_URI') or "mongodb://localhost:27017/test"
+client = pymongo.MongoClient(MONGODB_URI)
+parsedUri = pymongo.uri_parser.parse_uri(MONGODB_URI)
 db = client[parsedUri['database']]
 
 
