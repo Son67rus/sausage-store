@@ -20,8 +20,6 @@ build-frontend-app:
   artifacts:
     paths:
       - frontend/dist
-  rules:
-    - if: $CI_COMMIT_BRANCH == "microservices"
 
 # === 2. Сборка и публикация Docker-образа с тегами ===
 build-and-push-frontend:
@@ -39,8 +37,6 @@ build-and-push-frontend:
       --destination "${CI_REGISTRY_IMAGE}/sausage-frontend:${VERSION}"
       --destination "${CI_REGISTRY_IMAGE}/sausage-frontend:latest"
       --cache=true
-  rules:
-    - if: $CI_COMMIT_BRANCH == "microservices"
 
 # === 3. Деплой через docker context ===
 deploy-frontend:
@@ -61,5 +57,3 @@ deploy-frontend:
     - docker compose -f docker-compose.yml up -d frontend
   variables:
     DOCKER_TLS_CERTDIR: ""
-  rules:
-    - if: $CI_COMMIT_BRANCH == "microservices"
