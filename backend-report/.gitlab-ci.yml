@@ -39,9 +39,9 @@ push-backend-report-latest:
   services:
     - name: docker:24.0-dind
       entrypoint: ["env", "-u", "DOCKER_HOST"]  
-      DOCKER_HOST: tcp://docker:2375
-      DOCKER_TLS_CERTDIR: ""
-      DOCKER_DRIVER: overlay2
+      docker_HOST: tcp://docker:2375
+      docker_TLS_CERTDIR: ""
+      docker: overlay2
   script:
     - docker login -u gitlab-ci-token -p $CI_JOB_TOKEN $CI_REGISTRY
     - docker pull $CI_REGISTRY_IMAGE/sausage-backend-report:$CI_COMMIT_SHA
