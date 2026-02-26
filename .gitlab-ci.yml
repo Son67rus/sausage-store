@@ -1,3 +1,4 @@
+# sausage-store/.gitlab-ci.yml
 stages:
   - module-pipelines
 
@@ -24,3 +25,15 @@ backend:
     - if: $CI_COMMIT_BRANCH
       changes:
         - backend/**/*
+
+backend-report:
+  stage: module-pipelines
+  trigger:
+    include:
+      - local: 'backend-report/.gitlab-ci.yml'
+    forward:
+      pipeline_variables: true
+  rules:
+    - if: $CI_COMMIT_BRANCH
+      changes:
+        - backend-report/**/*
