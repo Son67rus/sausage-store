@@ -20,7 +20,10 @@ build-backend-report:
   image: docker:24.0-dind
   services:
     - name: docker:24.0-dind
-      entrypoint: ["env", "-u", "DOCKER_HOST"]  
+      entrypoint:
+        - env
+        - -u
+        - DOCKER_HOST
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
@@ -38,10 +41,14 @@ push-backend-report-latest:
   image: docker:24.0-dind
   services:
     - name: docker:24.0-dind
-      entrypoint: ["env", "-u", "DOCKER_HOST"]  
-      docker_HOST: tcp://docker:2375
-      docker_TLS_CERTDIR: ""
-      docker: overlay2
+      entrypoint:
+        - env
+        - -u
+        - DOCKER_HOST
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_DRIVER: overlay2
   script:
     - docker login -u gitlab-ci-token -p $CI_JOB_TOKEN $CI_REGISTRY
     - docker pull $CI_REGISTRY_IMAGE/sausage-backend-report:$CI_COMMIT_SHA
