@@ -22,26 +22,14 @@ build-and-push-backend-report:
   stage: build
   image:
     name: gcr.io/kaniko-project/executor:debug
-    entrypoint: [""]  # ✅ Отключаем entrypoint по умолчанию
+    entrypoint: [""]
   script:
-    # 1. Создаём директорию для Docker-конфига Kaniko
     - mkdir -p /kaniko/.docker
-    
-    # 2. Создаём config.json с авторизацией в GitLab Registry
-    - |
-      echo "{\"auths\":{\"${CI_REGISTRY}\":{\"username\":\"${CI_REGISTRY_USER}\",\"password\":\"${CI_REGISTRY_PASSWORD}\"}}}" > /kaniko/.docker/config.json
-    
-    # 3. Запускаем Kaniko для сборки и пуша
-    - /kaniko/executor \
-        --context "${CI_PROJECT_DIR}/backend-report" \
-        --dockerfile "${CI_PROJECT_DIR}/backend-report/Dockerfile" \
-        --destination "${CI_REGISTRY_IMAGE}/sausage-backend-report:${CI_COMMIT_SHA}" \
-        --destination "${CI_REGISTRY_IMAGE}/sausage-backend-report:latest" \
-        --cache=true \
-        --cache-repo="${CI_REGISTRY_IMAGE}/sausage-backend-report/cache"
+    - echo "{\"auths\":{\"${CI_REGISTRY}\":{\"username\":\"${CI_REGISTRY_USER}\",\"password\":\"${CI_REGISTRY_PASSWORD}\"}}}" > /kaniko/.docker/config.json
+    - /kaniko/executor --context "${CI_PROJECT_DIR}/backend-report" --dockerfile "${CI_PROJECT_DIR}/backend-report/Dockerfile" --destination "${CI_REGISTRY_IMAGE}/sausage-backend-report:${CI_COMMIT_SHA}" --destination "${CI_REGISTRY_IMAGE}/sausage-backend-report:latest" --cache=true --cache-repo="${CI_REGISTRY_IMAGE}/sausage-backend-report/cache"
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
-    - when: manual 
+    - when: manual
 
 # === Пуш тега latest (отдельная job, если нужно) ===
 push-backend-report-latest:
