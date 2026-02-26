@@ -3,7 +3,9 @@ stages:
   - test
   - build
   - push
+  - sast
 
+# === Тесты ===
 test-backend-report:
   stage: test
   image: python:3.11
@@ -13,47 +15,55 @@ test-backend-report:
     - python -m unittest test_app.py
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
-    - when: manual
+    - when: manual  
 
-build-backend-report:
+# === Сборка и пуш образа через Kaniko ===
+build-and-push-backend-report:
   stage: build
-  image: docker:24.0-dind
-  services:
-    - name: docker:24.0-dind
-      entrypoint:
-        - env
-        - -u
-        - DOCKER_HOST
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-    DOCKER_DRIVER: overlay2
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]  # ✅ Отключаем entrypoint по умолчанию
   script:
-    - docker login -u gitlab-ci-token -p $CI_JOB_TOKEN $CI_REGISTRY
-    - docker build -t $CI_REGISTRY_IMAGE/sausage-backend-report:$CI_COMMIT_SHA ./backend-report
-    - docker push $CI_REGISTRY_IMAGE/sausage-backend-report:$CI_COMMIT_SHA
+    # 1. Создаём директорию для Docker-конфига Kaniko
+    - mkdir -p /kaniko/.docker
+    
+    # 2. Создаём config.json с авторизацией в GitLab Registry
+    - |
+      echo "{\"auths\":{\"${CI_REGISTRY}\":{\"username\":\"${CI_REGISTRY_USER}\",\"password\":\"${CI_REGISTRY_PASSWORD}\"}}}" > /kaniko/.docker/config.json
+    
+    # 3. Запускаем Kaniko для сборки и пуша
+    - /kaniko/executor \
+        --context "${CI_PROJECT_DIR}/backend-report" \
+        --dockerfile "${CI_PROJECT_DIR}/backend-report/Dockerfile" \
+        --destination "${CI_REGISTRY_IMAGE}/sausage-backend-report:${CI_COMMIT_SHA}" \
+        --destination "${CI_REGISTRY_IMAGE}/sausage-backend-report:latest" \
+        --cache=true \
+        --cache-repo="${CI_REGISTRY_IMAGE}/sausage-backend-report/cache"
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
-    - when: manual
+    - when: manual 
 
+# === Пуш тега latest (отдельная job, если нужно) ===
 push-backend-report-latest:
   stage: push
-  image: docker:24.0-dind
-  services:
-    - name: docker:24.0-dind
-      entrypoint:
-        - env
-        - -u
-        - DOCKER_HOST
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-    DOCKER_DRIVER: overlay2
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
   script:
-    - docker login -u gitlab-ci-token -p $CI_JOB_TOKEN $CI_REGISTRY
-    - docker pull $CI_REGISTRY_IMAGE/sausage-backend-report:$CI_COMMIT_SHA
-    - docker tag $CI_REGISTRY_IMAGE/sausage-backend-report:$CI_COMMIT_SHA $CI_REGISTRY_IMAGE/sausage-backend-report:latest
-    - docker push $CI_REGISTRY_IMAGE/sausage-backend-report:latest
+    - mkdir -p /kaniko/.docker
+    - |
+      echo "{\"auths\":{\"${CI_REGISTRY}\":{\"username\":\"${CI_REGISTRY_USER}\",\"password\":\"${CI_REGISTRY_PASSWORD}\"}}}" > /kaniko/.docker/config.json
+    - /kaniko/executor \
+        --context "${CI_PROJECT_DIR}/backend-report" \
+        --dockerfile "${CI_PROJECT_DIR}/backend-report/Dockerfile" \
+        --destination "${CI_REGISTRY_IMAGE}/sausage-backend-report:latest" \
+        --cache=true \
+        --cache-repo="${CI_REGISTRY_IMAGE}/sausage-backend-report/cache"
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
-    - when: manual
+      when: manual 
+
+include:
+  remote: 'https://gitlab.com/gitlab-org/gitlab/-/raw/2851f4d5/lib/gitlab/ci/templates/Jobs/SAST.latest.gitlab-ci.yml'
+variables:
+  SAST_EXCLUDED_ANALYZERS: "bandit,brakeman,eslint,gosec,flawfinder,kubesec,mobsf,nodejs-scan,phpcs-security-audit,pmd-apex,security-code-scan,sobelow,spotbugs"

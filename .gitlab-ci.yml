@@ -1,4 +1,4 @@
-# sausage-store/.gitlab-ci.yml
+# sausage-store/.gitlab-ci.yml 
 stages:
   - module-pipelines
 
@@ -30,7 +30,7 @@ backend-report:
   stage: module-pipelines
   trigger:
     include:
-      - local: 'backend-report/.gitlab-ci.yml'
+      - local: 'backend-report/.gitlab-ci.yml' 
     forward:
       pipeline_variables: true
   rules:
