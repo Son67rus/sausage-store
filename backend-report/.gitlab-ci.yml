@@ -1,23 +1,52 @@
-# backend-report/.gitlab-ci.yml
 stages:
   - test
+  - build
+  - push
   - sast
   - deploy
 
+# === Тесты (без изменений) ===
 test-backend-report:
   stage: test
   image: python:3.11
   script:
     - cd backend-report
     - pip install -r requirements.txt
+    - python -m unittest test_app.py
   rules:
-    - if: $CI_COMMIT_BRANCH == "microservices"
+    - if: $CI_COMMIT_BRANCH == "main"  # ✅ Запускать на main
 
-# === SAST: semgrep для Python ===
+# === Сборка Docker-образа ===
+build-backend-report:
+  stage: build
+  image: docker:24.0-dind
+  services:
+    - docker:24.0-dind
+  script:
+    - docker login -u gitlab-ci-token -p $CI_JOB_TOKEN $CI_REGISTRY
+    - docker build -t $CI_REGISTRY_IMAGE/sausage-backend-report:$CI_COMMIT_SHA ./backend-report
+    - docker push $CI_REGISTRY_IMAGE/sausage-backend-report:$CI_COMMIT_SHA
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"  # ✅ Собирать только на main
+
+# === Пуш тега latest ===
+push-backend-report-latest:
+  stage: push
+  image: docker:24.0-dind
+  services:
+    - docker:24.0-dind
+  script:
+    - docker login -u gitlab-ci-token -p $CI_JOB_TOKEN $CI_REGISTRY
+    - docker pull $CI_REGISTRY_IMAGE/sausage-backend-report:$CI_COMMIT_SHA
+    - docker tag $CI_REGISTRY_IMAGE/sausage-backend-report:$CI_COMMIT_SHA $CI_REGISTRY_IMAGE/sausage-backend-report:latest
+    - docker push $CI_REGISTRY_IMAGE/sausage-backend-report:latest
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - when: manual  # ✅ Можно запускать вручную для других веток
+
+# === SAST (без изменений) ===
 include:
   remote: 'https://gitlab.com/gitlab-org/gitlab/-/raw/2851f4d5/lib/gitlab/ci/templates/Jobs/SAST.latest.gitlab-ci.yml'
-
-# Отключим ненужные анализаторы (оставим только semgrep)
 variables:
   SAST_EXCLUDED_ANALYZERS: "bandit,brakeman,eslint,gosec,flawfinder,kubesec,mobsf,nodejs-scan,phpcs-security-audit,pmd-apex,security-code-scan,sobelow,spotbugs"
 

@@ -30,4 +30,5 @@ if __name__ == "__main__":
     sched.add_job(load_report, 'interval', minutes=5)
     sched.start()
     load_report()
-    app.run(host='0.0.0.0', debug=True, port=os.environ.get('PORT'), use_reloader=False)
+    port = int(os.environ.get('PORT', 8080))  # ✅ Default 8080 если PORT не задан
+    app.run(host='0.0.0.0', debug=False, port=port, use_reloader=False)
